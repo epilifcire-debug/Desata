@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffc928">
+<title>Desata!</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-180.png">
+<meta name="claude:search" content="Jogo 3D de desatar nós: cordas elásticas coloridas presas por pinos num tabuleiro preto redondo sobre mesa amarela. O jogador muda os pinos para os furos livres até nenhuma corda cruzar outra. Tem níveis de 3 a 10 cordas, dica, desfazer e tela de regras. Quebra-cabeça de cordas, untangle, rope puzzle.">
+<style>
+  @font-face{font-family:"Fredoka";src:url(./fonts/fredoka-600.woff2) format("woff2");font-weight:600;font-display:swap}
+  :root{color-scheme:light;--mesa:#ffc928;--preto:#17161a;--papel:#fffdf6;--apagado:#5f5a4c;--vivo:#e5342b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--mesa);color:var(--preto);overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  canvas{display:block;touch-action:none}
+  h1,h2,.num,button{font-family:"Fredoka",system-ui,sans-serif;font-weight:600}
+  [hidden]{display:none!important}
+  button,select{font-size:16px;color:var(--papel);background:var(--preto);border:0;border-radius:14px;min-height:46px;padding:10px 16px;cursor:pointer;transition:transform .15s,opacity .15s}
+  button:active{transform:scale(.96)}button:disabled{opacity:.35;cursor:default}
+  button.vivo{background:var(--vivo)}button.claro{background:#eee6cf;color:var(--preto)}
+  :focus-visible{outline:3px solid var(--vivo);outline-offset:2px}
+  a{color:inherit}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<style>
+  #topo{position:fixed;inset:0 0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;display:flex;align-items:flex-start;gap:12px;pointer-events:none}
+  #topo>*{pointer-events:auto}
+  #topo h1{font-size:34px;line-height:1}
+  #topo select{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;margin-top:8px;min-height:44px;padding:6px 12px}
+  #topo button{margin-left:auto}
+  #conta{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 108px);display:flex;justify-content:center;gap:26px;pointer-events:none;text-align:center;font-size:14px}
+  #conta .num{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+  #baixo{position:fixed;inset:auto 0 0;padding:0 14px calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+  #baixo>*{pointer-events:auto}
+  #fala{font-size:16px;text-align:center;min-height:24px;max-width:44ch;pointer-events:none}
+  #acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .assin{font-size:13px;text-align:center;line-height:1.35;pointer-events:auto}
+  dialog{border:0;border-radius:22px;background:var(--papel);color:var(--preto);padding:22px;width:min(92vw,430px);max-height:86dvh;overflow-y:auto;margin:auto}
+  dialog::backdrop{background:rgba(23,22,26,.55)}
+  dialog h2{font-size:28px;line-height:1.1;margin-bottom:10px}
+  dialog p{line-height:1.5}
+  dialog .fim{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}dialog .fim button{flex:1}
+  #regras ol{padding:0;margin:14px 0;list-style:none;display:grid;gap:14px}
+  #regras li{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;line-height:1.4;font-size:16px}
+  #regras svg{width:76px;height:64px;background:var(--preto);border-radius:14px}
+  #regras svg *{fill:none;stroke-width:5;stroke-linecap:round}
+  #estrelas{font-size:44px;line-height:1;letter-spacing:4px;color:var(--vivo);margin:4px 0 10px}
+  #faixa{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;margin:auto;max-width:400px;background:var(--papel);border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #erro3d{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:var(--mesa)}
+  @media (min-width:800px){#conta{top:calc(env(safe-area-inset-top) + 18px)}}
+  @media (max-height:520px){#conta{top:auto;bottom:90px;right:auto;left:16px;flex-direction:column;gap:6px;text-align:left}#fala{position:fixed;right:16px;bottom:90px;max-width:20ch}}
+</style>
+<header id="topo">
+  <div><h1>Desata!</h1><select id="escolhe" aria-label="Escolher nível"></select></div>
+  <button id="bRegras">Regras</button>
+</header>
+<div id="conta" aria-live="polite">
+  <div><span class="num" id="nJog">0</span>jogadas</div>
+  <div><span class="num" id="nSoltas">0/0</span>cordas soltas</div>
+  <div><span class="num" id="nTempo">0:00</span>tempo</div>
+</div>
+<div id="baixo">
+  <p id="fala" role="status"></p>
+  <div id="acoes"><button id="bVolta">Desfazer</button><button id="bDica">Dica</button><button id="bZera">Recomeçar</button></div>
+  <p class="assin"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><br><span class="versao"></span></p>
+</div>
+
+<dialog id="regras" aria-labelledby="tRegras">
+  <h2 id="tRegras">Como jogar</h2>
+  <p>As cordas estão embaraçadas. Solte todas usando só os furos livres.</p>
+  <ol>
+    <li><svg viewBox="0 0 76 64" aria-hidden="true"><path d="M12 14L64 50" stroke="#ffd21e"/><path d="M12 50L64 14" stroke="#2f8fe8"/><circle cx="12" cy="50" r="5" stroke="#2f8fe8"/><circle cx="64" cy="14" r="5" stroke="#2f8fe8"/></svg><span><b>Toque num pino</b> para levantar a ponta da corda. Cada corda tem dois pinos da mesma cor.</span></li>
+    <li><svg viewBox="0 0 76 64" aria-hidden="true"><circle cx="16" cy="44" r="6" stroke="#35b44a"/><path d="M20 36Q38 4 56 34" stroke="#35b44a" stroke-dasharray="1 9"/><circle cx="58" cy="46" r="8" stroke="#fffdf6" stroke-width="3"/></svg><span><b>Toque num furo livre</b> (os que brilham) para encaixar. Também dá para arrastar.</span></li>
+    <li><svg viewBox="0 0 76 64" aria-hidden="true"><path d="M10 40H66" stroke="#2f8fe8"/><path d="M38 8V56" stroke="#17161a" stroke-width="13"/><path d="M38 8V56" stroke="#ff7a1a"/></svg><span><b>A corda passa sempre por cima</b> das outras. Se há corda em cima dela, tire essa primeiro.</span></li>
+    <li><svg viewBox="0 0 76 64" aria-hidden="true"><path d="M12 14H64" stroke="#e5342b"/><path d="M12 32H64" stroke="#ffd21e"/><path d="M12 50H64" stroke="#35b44a"/></svg><span><b>Vence quando nenhuma corda cruza com outra.</b> Quanto menos jogadas, mais estrelas.</span></li>
+  </ol>
+  <p>Um pino por furo, um pino por vez. Cordas enroscadas não se atravessam. Gire o tabuleiro arrastando fora dos pinos e aproxime com dois dedos.</p>
+  <div class="fim"><button class="vivo" id="bJogar">Jogar</button></div>
+</dialog>
+
+<dialog id="venceu" aria-labelledby="tVenceu">
+  <h2 id="tVenceu">Tudo solto!</h2>
+  <div id="estrelas" role="img"></div>
+  <p id="resumo"></p>
+  <div class="fim"><button class="claro" id="bDeNovo">Jogar de novo</button><button class="vivo" id="bProximo" autofocus>Próximo nível</button></div>
+</dialog>
+<div id="faixa" role="status" hidden>Tem versão nova do Desata! <button id="bAtualiza">Atualizar</button></div>
+<div id="erro3d" role="alert" hidden><div><h2>A corda arrebentou</h2><p style="margin:8px 0 16px">Este aparelho não conseguiu abrir o tabuleiro 3D.</p><button onclick="location.reload()">Tentar de novo</button></div></div>
+
+<script type="module">
+import * as THREE from './vendor/three.module.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.2.0';
+{
+const VERSAO = 'v0.2.0', NIVEIS = 30;
+const $ = id => document.getElementById(id);
+document.querySelector('.versao').textContent = VERSAO;
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CORES = [0xe5342b, 0xffd21e, 0x2f8fe8, 0x35b44a, 0xff7a1a, 0xa98bf0, 0xf4f1e8, 0xff7fb8, 0x18c9bd, 0xc49a6a];
+
+// ================= cena =================
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { $('erro3d').hidden = false; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0xffc928);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+const orb = new OrbitControls(camera, renderer.domElement);
+orb.enableDamping = true; orb.enablePan = false; orb.minDistance = 5; orb.maxPolarAngle = 1.3;
+cena.add(new THREE.HemisphereLight(0xffffff, 0xffd98a, 1.5));
+const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+sol.position.set(-3, 9, 3); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.02;
+Object.assign(sol.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5 }); cena.add(sol);
+const mesa = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: .28 }));
+mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.62; mesa.receiveShadow = true; cena.add(mesa);
+
+const R = RAIO + 0.36;
+const preto = new THREE.MeshStandardMaterial({ color: 0x1d1c21, roughness: .5 });
+const base = new THREE.Mesh(new THREE.LatheGeometry([[0, -.6], [R - .1, -.6], [R, -.52], [R + .03, -.3], [R - .02, -.27], [R, -.24], [R, -.08], [R - .08, 0], [0, 0]].map(v => new THREE.Vector2(...v)), 96), preto);
+base.castShadow = base.receiveShadow = true; cena.add(base);
+{ // friso ondulado do tabuleiro
+  const pts = Array.from({ length: 200 }, (_, i) => { const a = i / 200 * Math.PI * 2, r = RAIO - .42 + .05 * Math.sin(a * 20); return new THREE.Vector3(r * Math.cos(a), .001, r * Math.sin(a)); });
+  cena.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 300, .012, 5, true), new THREE.MeshStandardMaterial({ color: 0x35333c, roughness: .4 })));
+}
+function rotulo() { // adesivo do centro
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.beginPath(); x.arc(256, 256, 254, 0, 7); x.clip(); x.fillStyle = '#fffdf6'; x.fillRect(0, 0, 512, 512);
+  x.lineWidth = 15;
+  ['#e5342b', '#ff7a1a', '#ffd21e', '#35b44a', '#2f8fe8'].forEach((cor, i) => { x.strokeStyle = cor; for (const y of [96, 416]) { x.beginPath(); for (let k = -10; k <= 522; k += 6) x.lineTo(k, y + (i - 2) * 19 + 22 * Math.sin(k / 62)); x.stroke(); } });
+  x.fillStyle = '#17161a'; x.font = '600 118px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Desata!', 256, 262);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const adesivo = new THREE.Mesh(new THREE.CircleGeometry(1.05, 64), new THREE.MeshStandardMaterial({ roughness: .6 }));
+adesivo.rotation.x = -Math.PI / 2; adesivo.position.y = .004; adesivo.receiveShadow = true; cena.add(adesivo);
+adesivo.material.map = rotulo();
+document.fonts?.load('600 118px Fredoka').then(() => { adesivo.material.map = rotulo(); }).catch(() => {});
+
+// pinos facetados, furos e áreas de toque
+const pinoGeo = new THREE.CylinderGeometry(.14, .185, .3, 8).toNonIndexed(); pinoGeo.computeVertexNormals(); pinoGeo.translate(0, -ALTO + .15, 0);
+const furoGeo = new THREE.CircleGeometry(.12, 24).rotateX(-Math.PI / 2), anelGeo = new THREE.TorusGeometry(.17, .028, 8, 28).rotateX(Math.PI / 2);
+const furoMat = new THREE.MeshBasicMaterial({ color: 0x050506 }), anelMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const mats = CORES.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .38 }));
+let grupo = new THREE.Group(), pinos = [], tubos = [], aneis = [];
+const LADOS = 7, CORTE = (NP - 1) * 2 + 1, FINO = GROSSO * .42;
+
+function monta() {
+  cena.remove(grupo); tubos.forEach(t => t.geometry.dispose()); grupo = new THREE.Group(); cena.add(grupo); pinos = []; tubos = []; aneis = [];
+  for (let h = 0; h < g.furos; h++) {
+    const [x, , z] = furo(h, g.furos), f = new THREE.Mesh(furoGeo, furoMat); f.position.set(x, .003, z); grupo.add(f);
+    const a = new THREE.Mesh(anelGeo, anelMat); a.position.set(x, .03, z); a.visible = false; grupo.add(a); aneis.push(a);
+  }
+  const idx = [];
+  for (let i = 0; i < CORTE - 1; i++) for (let k = 0; k < LADOS; k++) { const a = i * LADOS + k, b = i * LADOS + (k + 1) % LADOS; idx.push(a, b, a + LADOS, b, b + LADOS, a + LADOS); }
+  for (let c = 0; c < g.cordas; c++) {
+    const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CORTE * LADOS * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(CORTE * LADOS * 3), 3));
+    const t = new THREE.Mesh(geo, mats[c]); t.castShadow = t.receiveShadow = true; t.frustumCulled = false; grupo.add(t); tubos.push(t);
+    for (const lado of [0, 1]) { const m = new THREE.Mesh(pinoGeo, mats[c]); m.castShadow = true; m.userData = { c, lado }; grupo.add(m); pinos.push(m); }
+  }
+  desenha();
+}
+const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), eixo = new Float32Array(CORTE * 3);
+function desenha() {
+  const { p } = g;
+  tubos.forEach((t, c) => {
+    const o = c * NP * 3, pos = t.geometry.attributes.position, nor = t.geometry.attributes.normal;
+    for (let i = 0; i < NP; i++) for (let k = 0; k < 3; k++) {
+      const v = p[o + i * 3 + k]; eixo[i * 6 + k] = v;
+      if (i < NP - 1) { const n = p[o + i * 3 + 3 + k], a = i ? p[o + i * 3 - 3 + k] : v, d = i < NP - 2 ? p[o + i * 3 + 6 + k] : n; eixo[i * 6 + 3 + k] = (9 * (v + n) - a - d) / 16; }
+    }
+    N.set(0, 1, 0);
+    for (let i = 0; i < CORTE; i++) {
+      const a = Math.max(0, i - 1) * 3, b = Math.min(CORTE - 1, i + 1) * 3;
+      T.set(eixo[b] - eixo[a], eixo[b + 1] - eixo[a + 1], eixo[b + 2] - eixo[a + 2]).normalize();
+      N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-6) N.set(T.y, -T.x, 0.01).addScaledVector(T, -N.dot(T)); N.normalize(); B.crossVectors(T, N);
+      for (let k = 0; k < LADOS; k++) {
+        const w = k / LADOS * Math.PI * 2, s = Math.cos(w), q = Math.sin(w), j = i * LADOS + k, x = N.x * s + B.x * q, y = N.y * s + B.y * q, z = N.z * s + B.z * q;
+        nor.setXYZ(j, x, y, z); pos.setXYZ(j, eixo[i * 3] + x * FINO, eixo[i * 3 + 1] + y * FINO, eixo[i * 3 + 2] + z * FINO);
+      }
+    }
+    pos.needsUpdate = nor.needsUpdate = true;
+  });
+  for (const m of pinos) { const o = ponta(m.userData.c, m.userData.lado); m.position.set(p[o], p[o + 1], p[o + 2]); }
+  renderer.shadowMap.needsUpdate = true;
+}
+renderer.shadowMap.autoUpdate = false;
+
+// ================= partida =================
+let g, inicio, salvo = { nivel: 1, estrelas: {} }, n = 1, jogadas = 0, dicas = 0, t0 = 0, seg = 0, acabou = false, sel = null, quieto = 0, arr = null;
+try { const s = JSON.parse(localStorage.getItem('desata')); if (s && s.estrelas) salvo = s; } catch {}
+const guarda = () => { try { localStorage.setItem('desata', JSON.stringify(salvo)); } catch {} };
+const copia = o => ({ ...o, p: o.p.slice(), ends: o.ends.map(e => [...e]), historia: o.historia.map(h => [...h]), voo: null });
+const fala = t => $('fala').textContent = t;
+function lista() {
+  $('escolhe').innerHTML = Array.from({ length: NIVEIS }, (_, i) => `<option value="${i + 1}">Nível ${i + 1} ${'★'.repeat(salvo.estrelas[i + 1] || 0)}</option>`).join(''); $('escolhe').value = n;
+}
+function abre(k) { n = Math.min(NIVEIS, Math.max(1, k | 0)); salvo.nivel = n; guarda(); inicio = nivel(n); lista(); zera(); }
+function zera() {
+  g = copia(inicio); jogadas = dicas = seg = 0; t0 = 0; acabou = false; sel = arr = null; quieto = 0;
+  monta(); conta(); fala(`${g.cordas} cordas. Dá para soltar em ${g.meta} jogadas ou menos.`);
+}
+function conta() {
+  const { presa, n: x } = cruzamentos(g);
+  $('nJog').textContent = jogadas; $('nSoltas').textContent = `${presa.filter(v => !v).length}/${g.cordas}`;
+  $('bVolta').disabled = !jogadas || acabou; $('bDica').disabled = !g.historia.length || acabou;
+  return x;
+}
+const relogio = () => $('nTempo').textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
+function marca(on) { aneis.forEach((a, h) => a.visible = on && livre(g, h)); }
+function largaSel() { if (sel && g.voo?.mao) solta(g, -1); sel = null; marca(false); }
+function jogou() { if (!t0) t0 = performance.now(); jogadas++; quieto = 0; navigator.vibrate?.(15); fala(''); conta(); }
+function encaixa(h) { if (solta(g, h)) jogou(); sel = null; marca(false); }
+$('bVolta').onclick = () => { largaSel(); if (g.voo) return fala('Espere a corda encaixar.'); if (jogadas && voltar(g)) { jogadas--; quieto = 0; conta(); } };
+// a pilha guarda o embaralhamento + suas jogadas: tirar a de cima sempre aproxima da solução
+$('bDica').onclick = () => { largaSel(); if (g.voo) return fala('Espere a corda encaixar.'); if (voltar(g)) { dicas++; jogou(); fala('Essa jogada desfaz o último nó.'); } };
+$('bZera').onclick = zera;
+$('escolhe').onchange = e => abre(+e.target.value);
+$('bRegras').onclick = () => $('regras').showModal(); $('bJogar').onclick = () => $('regras').close();
+$('bDeNovo').onclick = () => { $('venceu').close(); zera(); };
+$('bProximo').onclick = () => { $('venceu').close(); abre(n + 1); };
+function vitoria() {
+  acabou = true; conta();
+  const e = dicas ? 1 : jogadas <= g.meta ? 3 : jogadas <= g.meta * 1.6 ? 2 : 1;
+  salvo.estrelas[n] = Math.max(e, salvo.estrelas[n] || 0); salvo.nivel = Math.min(NIVEIS, n + 1); guarda(); lista();
+  $('estrelas').textContent = '★'.repeat(e) + '☆'.repeat(3 - e); $('estrelas').setAttribute('aria-label', `${e} de 3 estrelas`);
+  $('resumo').textContent = `Nível ${n} em ${jogadas} jogada${jogadas === 1 ? '' : 's'} e ${$('nTempo').textContent}${dicas ? `, com ${dicas} dica${dicas > 1 ? 's' : ''}` : ''}.`;
+  $('bProximo').hidden = n >= NIVEIS; fala('Tudo solto!');
+  setTimeout(() => $('venceu').showModal(), calmo ? 0 : 700);
+}
+
+// ================= toque =================
+// escolhe pelo ponto mais perto na tela: mais fácil no dedo do que acertar o pino em cheio
+const V = new THREE.Vector3(), raio = new THREE.Raycaster(), plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2);
+function perto(e, itens, max = 34) {
+  let m = null, d = max;
+  for (const [v, x, y, z] of itens) { V.set(x, y, z).project(camera); const k = Math.hypot((V.x + 1) / 2 * innerWidth - e.clientX, (1 - V.y) / 2 * innerHeight - e.clientY); if (k < d) { d = k; m = v; } }
+  return m;
+}
+const vagas = () => aneis.map((a, h) => [h, a.position.x, .03, a.position.z]).filter(v => livre(g, v[0]));
+function noPlano(e) { raio.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); return raio.ray.intersectPlane(plano, V); }
+const tela = renderer.domElement;
+tela.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || acabou || (g.voo && !g.voo.mao)) return;
+  const pino = perto(e, pinos.map(m => [m, m.position.x, m.position.y - .15, m.position.z]));
+  if (sel) { const h = perto(e, vagas()); if (h !== null) { orb.enabled = false; arr = { fim: true }; return encaixa(h); } }
+  if (!pino) return;
+  orb.enabled = false; // o dedo está num pino: não gira o tabuleiro
+  if (sel === pino) { arr = { x: e.clientX, y: e.clientY, mesmo: true }; return; }
+  if (sel) { largaSel(); arr = { fim: true }; return; }
+  sel = pino; segura(g, pino.userData.c, pino.userData.lado, pino.position.x, pino.position.z); marca(true); quieto = 0;
+  arr = { x: e.clientX, y: e.clientY }; fala('Agora escolha um furo que está brilhando.');
+}, { capture: true });
+addEventListener('pointermove', e => {
+  if (!arr || arr.fim || !e.isPrimary || !sel) return;
+  if (!arr.anda && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 14) return;
+  arr.anda = true; const q = noPlano(e); if (!q) return;
+  const k = Math.min(1, (RAIO + .3) / Math.hypot(q.x, q.z)); segura(g, sel.userData.c, sel.userData.lado, q.x * k, q.z * k);
+});
+function solto(e) {
+  if (!e.isPrimary) return; orb.enabled = true; const a = arr; arr = null;
+  if (!a || a.fim || !sel) return;
+  if (a.anda) { const h = perto(e, vagas(), 48); if (h !== null) encaixa(h); else { largaSel(); fala('Solte em cima de um furo livre.'); } }
+  else if (a.mesmo) { largaSel(); fala(''); }
+}
+addEventListener('pointerup', solto); addEventListener('pointercancel', e => { if (sel && arr) largaSel(); solto(e); });
+
+// ================= tela =================
+function ajusta() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h;
+  const topo = w >= 800 || h < 520 ? 70 : 165, baixo = 150, util = Math.max(200, h - topo - baixo);
+  camera.setViewOffset(w, h, 0, (baixo - topo) / 2, w, h); camera.updateProjectionMatrix();
+  const t = Math.tan(camera.fov * Math.PI / 360), d = Math.max((R + .15) * h / util / t, (R + .3) / (t * camera.aspect));
+  orb.maxDistance = d * 1.5; const incl = w < h ? .27 : .42; // em pé: mais de cima, tabuleiro maior
+  camera.position.set(0, d * Math.cos(incl), d * Math.sin(incl)); orb.target.set(0, 0, 0); orb.update();
+}
+addEventListener('resize', ajusta);
+abre(salvo.nivel); ajusta();
+let antes = 0, sobra = 0;
+function quadro(agora) {
+  sobra = Math.min(sobra + (agora - antes) * .3, 8); antes = agora; // ~300 passos por segundo, em qualquer tela
+  if (quieto < 260) {
+    let fez = false;
+    while (sobra >= 1) { passo(g); sobra--; fez = true; quieto = g.voo ? 0 : quieto + 1; if (quieto === 150 || quieto === 259) { const x = conta(); if (!x && quieto === 259 && !acabou) vitoria(); } }
+    if (fez) desenha();
+  } else sobra = 0;
+  if (t0 && !acabou) { const s = Math.floor((performance.now() - t0) / 1000); if (s !== seg) { seg = s; relogio(); } } else if (!t0) relogio();
+  if (sel && !calmo) aneis.forEach(a => a.scale.setScalar(1 + .12 * Math.sin(agora / 160)));
+  orb.update(); renderer.render(cena, camera);
+}
+renderer.setAnimationLoop(quadro);
+let viu = false; try { viu = localStorage.getItem('desata-regras'); localStorage.setItem('desata-regras', '1'); } catch {}
+if (!viu) $('regras').showModal();
+// PWA: aviso de versão nova
+if ('serviceWorker' in navigator) {
+  const tinha = navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    const avisa = w => { $('faixa').hidden = false; $('bAtualiza').onclick = () => w.postMessage('atualizar'); };
+    if (reg.waiting && tinha) avisa(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) avisa(w); }); });
+  }).catch(() => {});
+  let foi = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !foi) { foi = true; location.reload(); } });
+}
+window.desata = { abre, get g() { return g; }, get camera() { return camera; }, get estado() { return { n, jogadas, acabou, quieto }; } };
+}
+</script>
+</body>
+</html>
