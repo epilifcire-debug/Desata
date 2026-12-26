@@ -31,7 +31,7 @@
   #topo>*{pointer-events:auto}
   #topo h1{font-size:34px;line-height:1}
   #topo select{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;margin-top:8px;min-height:44px;padding:6px 12px}
-  #topo button{margin-left:auto}
+  #bSom{margin-left:auto;width:46px;padding:0;display:grid;place-items:center}
   #conta{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 108px);display:flex;justify-content:center;gap:26px;pointer-events:none;text-align:center;font-size:14px}
   #conta .num{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
   #baixo{position:fixed;inset:auto 0 0;padding:0 14px calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
@@ -56,6 +56,7 @@
 </style>
 <header id="topo">
   <div><h1>Desata!</h1><select id="escolhe" aria-label="Escolher nível"></select></div>
+  <button id="bSom"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="somOnda" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/><path id="somX" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="bRegras">Regras</button>
 </header>
 <div id="conta" aria-live="polite">
@@ -94,11 +95,15 @@
 <script type="module">
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.2.2';
+import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.3.0';
+import { criaSom } from './som.js?v=0.3.0';
 {
-const VERSAO = 'v0.2.2', NIVEIS = 30;
+const VERSAO = 'v0.3.0', NIVEIS = 30;
 const $ = id => document.getElementById(id);
 document.querySelector('.versao').textContent = VERSAO;
+const som = criaSom('desata');
+const rotuloSom = () => { const m = som.mudo(); $('somOnda').toggleAttribute('hidden', m); $('somX').toggleAttribute('hidden', !m); $('bSom').setAttribute('aria-label', m ? 'Ligar som' : 'Desligar som'); };
+$('bSom').onclick = () => { som.mudo(!som.mudo()); rotuloSom(); }; rotuloSom();
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CORES = [0xe5342b, 0xffd21e, 0x2f8fe8, 0x35b44a, 0xff7a1a, 0xa98bf0, 0xf4f1e8, 0xff7fb8, 0x18c9bd, 0xc49a6a];
 
@@ -192,6 +197,7 @@ renderer.shadowMap.autoUpdate = false;
 
 // ================= partida =================
 let g, inicio, salvo = { nivel: 1, estrelas: {} }, n = 1, jogadas = 0, dicas = 0, t0 = 0, seg = 0, acabou = false, sel = null, quieto = 0, arr = null;
+let soltas = 0; // na última vez em que as cordas pararam
 try { const s = JSON.parse(localStorage.getItem('desata')); if (s && s.estrelas) salvo = s; } catch {}
 const guarda = () => { try { localStorage.setItem('desata', JSON.stringify(salvo)); } catch {} };
 const copia = o => ({ ...o, p: o.p.slice(), ends: o.ends.map(e => [...e]), historia: o.historia.map(h => [...h]), voo: null });
@@ -202,13 +208,14 @@ function lista() {
 function abre(k) { n = Math.min(NIVEIS, Math.max(1, k | 0)); salvo.nivel = n; guarda(); inicio = nivel(n); lista(); zera(); }
 function zera() {
   g = copia(inicio); jogadas = dicas = seg = 0; t0 = 0; acabou = false; sel = arr = null; quieto = 0;
-  monta(); conta(); fala(`${g.cordas} cordas. Dá para soltar em ${g.meta} jogadas ou menos.`);
+  monta(); soltas = conta()[1]; fala(`${g.cordas} cordas. Dá para soltar em ${g.meta} jogadas ou menos.`);
 }
 function conta() {
   const { presa, n: x } = cruzamentos(g);
-  $('nJog').textContent = jogadas; $('nSoltas').textContent = `${presa.filter(v => !v).length}/${g.cordas}`;
+  const livres = presa.filter(v => !v).length;
+  $('nJog').textContent = jogadas; $('nSoltas').textContent = `${livres}/${g.cordas}`;
   $('bVolta').disabled = !jogadas || acabou; $('bDica').disabled = !g.historia.length || acabou;
-  return x;
+  return [x, livres];
 }
 const relogio = () => $('nTempo').textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
 function marca(on) { aneis.forEach((a, h) => a.visible = on && livre(g, h)); }
@@ -224,7 +231,7 @@ $('bRegras').onclick = () => $('regras').showModal(); $('bJogar').onclick = () =
 $('bDeNovo').onclick = () => { $('venceu').close(); zera(); };
 $('bProximo').onclick = () => { $('venceu').close(); abre(n + 1); };
 function vitoria() {
-  acabou = true; conta();
+  acabou = true; conta(); som.toca('vitoria');
   const e = dicas ? 1 : jogadas <= g.meta ? 3 : jogadas <= g.meta * 1.6 ? 2 : 1;
   salvo.estrelas[n] = Math.max(e, salvo.estrelas[n] || 0); salvo.nivel = Math.min(NIVEIS, n + 1); guarda(); lista();
   $('estrelas').textContent = '★'.repeat(e) + '☆'.repeat(3 - e); $('estrelas').setAttribute('aria-label', `${e} de 3 estrelas`);
@@ -252,7 +259,7 @@ tela.addEventListener('pointerdown', e => {
   orb.enabled = false; // o dedo está num pino: não gira o tabuleiro
   if (sel === pino) { arr = { x: e.clientX, y: e.clientY, mesmo: true }; return; }
   if (sel) { largaSel(); arr = { fim: true }; return; }
-  sel = pino; segura(g, pino.userData.c, pino.userData.lado, pino.position.x, pino.position.z); marca(true); quieto = 0;
+  sel = pino; segura(g, pino.userData.c, pino.userData.lado, pino.position.x, pino.position.z); marca(true); quieto = 0; som.toca('pega');
   arr = { x: e.clientX, y: e.clientY }; fala('Agora escolha um furo que está brilhando.');
 }, { capture: true });
 addEventListener('pointermove', e => {
@@ -264,7 +271,7 @@ addEventListener('pointermove', e => {
 function solto(e) {
   if (!e.isPrimary) return; orb.enabled = true; const a = arr; arr = null;
   if (!a || a.fim || !sel) return;
-  if (a.anda) { const h = perto(e, vagas(), 48); if (h !== null) encaixa(h); else { largaSel(); fala('Solte em cima de um furo livre.'); } }
+  if (a.anda) { const h = perto(e, vagas(), 48); if (h !== null) encaixa(h); else { som.toca('erro'); largaSel(); fala('Solte em cima de um furo livre.'); } }
   else if (a.mesmo) { largaSel(); fala(''); }
 }
 addEventListener('pointerup', solto); addEventListener('pointercancel', e => { if (sel && arr) largaSel(); solto(e); });
@@ -285,7 +292,7 @@ function quadro(agora) {
   sobra = Math.min(sobra + (agora - antes) * .3, 8); antes = agora; // ~300 passos por segundo, em qualquer tela
   if (quieto < 260) {
     let fez = false;
-    while (sobra >= 1) { passo(g); sobra--; fez = true; quieto = g.voo ? 0 : quieto + 1; if (quieto === 150 || quieto === 259) { const x = conta(); if (!x && quieto === 259 && !acabou) vitoria(); } }
+    while (sobra >= 1) { const voava = g.voo; passo(g); if (voava && !g.voo) som.toca('encaixe'); sobra--; fez = true; quieto = g.voo ? 0 : quieto + 1; if (quieto === 150 || quieto === 259) { const [x, livres] = conta(); if (livres > soltas) som.toca('livre', livres); soltas = livres; if (!x && quieto === 259 && !acabou) vitoria(); } }
     if (fez) desenha();
   } else sobra = 0;
   if (t0 && !acabou) { const s = Math.floor((performance.now() - t0) / 1000); if (s !== seg) { seg = s; relogio(); } } else if (!t0) relogio();
