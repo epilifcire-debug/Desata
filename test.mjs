@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { nivel, voltar, assenta, cruzamentos, novoJogo } from './docs/cordas.js';
+import { nivel, voltar, assenta, cruzamentos, novoJogo } from './cordas.js';
 assert.equal(cruzamentos(novoJogo(10)).n, 0);
 for (const n of process.argv[2] ? [+process.argv[2]] : [1,2,3,4,6,8,10,12,15,18,22]) {
   let t = Date.now(); const g = nivel(n); const c = cruzamentos(g).n, ms = Date.now() - t, ap = g.aperto;

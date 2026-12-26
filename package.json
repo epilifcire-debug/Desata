@@ -1,8 +1,8 @@
 {
   "name": "desata-nos",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs", "test": "node test.mjs" },
+  "scripts": { "test": "node test.mjs" },
   "engines": { "node": ">=20" }
 }
