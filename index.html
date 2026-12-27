@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#ffc928">
 <title>Desata!</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icons/icon-192.png">
-<link rel="apple-touch-icon" href="./icons/apple-180.png">
+<link rel="icon" href="./icons/icon-192.png?v=0.5.0">
+<link rel="apple-touch-icon" href="./icons/apple-180.png?v=0.5.0">
 <meta name="claude:search" content="Jogo 3D de desatar nós: cordas elásticas coloridas presas por pinos num tabuleiro preto redondo sobre mesa amarela. O jogador muda os pinos para os furos livres até nenhuma corda cruzar outra. Tem níveis de 3 a 10 cordas, dica, desfazer e tela de regras. Quebra-cabeça de cordas, untangle, rope puzzle.">
 <style>
   @font-face{font-family:"Fredoka";src:url(./fonts/fredoka-600.woff2) format("woff2");font-weight:600;font-display:swap}
@@ -26,10 +26,30 @@
 </style>
 </head>
 <body>
+<!-- Abertura: a animação toca uma vez; toque ou tecla pula. Quem abre janela no começo espera window.abertura. -->
+<style>
+  #abertura{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(5vh,36px);padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:var(--mesa);cursor:pointer;transition:opacity .3s}
+  #abertura.sai{opacity:0;pointer-events:none}
+  #abertura img{display:block;max-width:100%;height:auto}
+  #abertura .logoAb{width:min(92vw,64vh)}
+  #abertura .anim{width:min(88vw,54vh);clip-path:circle(49.2%)}
+  @media (orientation:landscape) and (max-height:560px){#abertura{flex-direction:row}#abertura .logoAb{width:40vw}#abertura .anim{width:min(76vh,44vw)}}
+  @media (prefers-reduced-motion:reduce){#abertura .anim{display:none}}
+</style>
+<div id="abertura" aria-hidden="true"><img class="logoAb" src="./logo.webp?v=0.5.0" alt=""><img class="anim" src="./abertura.webp?v=0.5.0" alt="" width="540" height="540"></div>
+<script>
+window.abertura = new Promise(pronto => {
+  const a = document.getElementById('abertura'), anim = a.querySelector('.anim');
+  const fecha = () => { clearTimeout(t); removeEventListener('keydown', fecha); a.classList.add('sai'); setTimeout(() => a.remove(), 320); pronto(); };
+  let t = setTimeout(fecha, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1000 : 4000); // internet lenta: não espera a animação para sempre
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) anim.decode().then(() => { clearTimeout(t); t = setTimeout(fecha, 3200); }, fecha);
+  a.onclick = fecha; addEventListener('keydown', fecha);
+});
+</script>
 <style>
   #topo{position:fixed;inset:0 0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;display:flex;align-items:flex-start;gap:12px;pointer-events:none}
   #topo>*{pointer-events:auto}
-  #topo h1{font-size:34px;line-height:1}
+  #topo h1 img{display:block;width:clamp(130px,42vw,190px);height:auto}
   #topo select{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;margin-top:8px;min-height:44px;padding:6px 12px}
   #bSom{margin-left:auto;width:46px;padding:0;display:grid;place-items:center}
   #conta{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 108px);display:flex;justify-content:center;gap:26px;pointer-events:none;text-align:center;font-size:14px}
@@ -55,7 +75,7 @@
   @media (max-height:520px){#conta{top:auto;bottom:90px;right:auto;left:16px;flex-direction:column;gap:6px;text-align:left}#fala{position:fixed;right:16px;bottom:90px;max-width:20ch}}
 </style>
 <header id="topo">
-  <div><h1>Desata!</h1><select id="escolhe" aria-label="Escolher nível"></select></div>
+  <div><h1><img src="./logo.webp?v=0.5.0" alt="Desata!" width="900" height="262"></h1><select id="escolhe" aria-label="Escolher nível"></select></div>
   <button id="bSom"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="somOnda" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/><path id="somX" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="bRegras">Regras</button>
 </header>
@@ -101,10 +121,10 @@
 <script type="module">
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.4.0';
-import { criaSom } from './som.js?v=0.4.0';
+import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.5.0';
+import { criaSom } from './som.js?v=0.5.0';
 {
-const VERSAO = 'v0.4.0', NIVEIS = 30;
+const VERSAO = 'v0.5.0', NIVEIS = 30;
 const $ = id => document.getElementById(id);
 document.querySelector('.versao').textContent = VERSAO;
 const som = criaSom('desata');
@@ -327,7 +347,7 @@ function quadro(agora) {
 }
 renderer.setAnimationLoop(quadro);
 let viu = false; try { viu = localStorage.getItem('desata-regras'); localStorage.setItem('desata-regras', '1'); } catch {}
-if (!viu) $('regras').showModal();
+if (!viu) window.abertura.then(() => $('regras').showModal());
 // PWA: aviso de versão nova
 if ('serviceWorker' in navigator) {
   const tinha = navigator.serviceWorker.controller;
