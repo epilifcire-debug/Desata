@@ -71,7 +71,7 @@
 </div>
 
 <dialog id="regras" aria-labelledby="tRegras">
-  <h2 id="tRegras">Como jogar</h2>
+  <h2 id="tRegras" tabindex="-1" autofocus style="outline:none">Como jogar</h2>
   <p>As cordas estão embaraçadas. Solte todas usando só os furos livres.</p>
   <ol>
     <li><svg viewBox="0 0 76 64" aria-hidden="true"><path d="M12 14L64 50" stroke="#ffd21e"/><path d="M12 50L64 14" stroke="#2f8fe8"/><circle cx="12" cy="50" r="5" stroke="#2f8fe8"/><circle cx="64" cy="14" r="5" stroke="#2f8fe8"/></svg><span><b>Toque num pino</b> para levantar a ponta da corda. Cada corda tem dois pinos da mesma cor.</span></li>
@@ -81,6 +81,12 @@
   </ol>
   <p>Um pino por furo, um pino por vez. Cordas enroscadas não se atravessam. Gire o tabuleiro arrastando fora dos pinos e aproxime com dois dedos.</p>
   <div class="fim"><button class="vivo" id="bJogar">Jogar</button></div>
+</dialog>
+
+<dialog id="pergunta" aria-labelledby="tPerg">
+  <h2 id="tPerg"></h2>
+  <p id="pTxt"></p>
+  <div class="fim"><button class="claro" id="pSim"></button><button class="vivo" id="pNao" autofocus></button></div>
 </dialog>
 
 <dialog id="venceu" aria-labelledby="tVenceu">
@@ -95,10 +101,10 @@
 <script type="module">
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.3.0';
-import { criaSom } from './som.js?v=0.3.0';
+import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.4.0';
+import { criaSom } from './som.js?v=0.4.0';
 {
-const VERSAO = 'v0.3.0', NIVEIS = 30;
+const VERSAO = 'v0.4.0', NIVEIS = 30;
 const $ = id => document.getElementById(id);
 document.querySelector('.versao').textContent = VERSAO;
 const som = criaSom('desata');
@@ -224,8 +230,28 @@ function jogou() { if (!t0) t0 = performance.now(); jogadas++; quieto = 0; navig
 function encaixa(h) { if (solta(g, h)) jogou(); sel = null; marca(false); }
 $('bVolta').onclick = () => { largaSel(); if (g.voo) return fala('Espere a corda encaixar.'); if (jogadas && voltar(g)) { jogadas--; quieto = 0; conta(); } };
 // a pilha guarda o embaralhamento + suas jogadas: tirar a de cima sempre aproxima da solução
-$('bDica').onclick = () => { largaSel(); if (g.voo) return fala('Espere a corda encaixar.'); if (voltar(g)) { dicas++; jogou(); fala('Essa jogada desfaz o último nó.'); } };
-$('bZera').onclick = zera;
+function pergunta(titulo, texto, sim, nao, faz) {
+  $('tPerg').textContent = titulo; $('pTxt').textContent = texto; $('pSim').textContent = sim; $('pNao').textContent = nao;
+  $('pSim').onclick = () => { $('pergunta').close(); faz(); }; $('pNao').onclick = () => $('pergunta').close(); $('pergunta').showModal();
+}
+$('bDica').onclick = () => dicas ? dica() : pergunta('Usar uma dica?', 'A dica faz uma jogada por você, e este nível passa a valer no máximo 1 estrela.', 'Usar dica', 'Tentar sozinho', dica);
+const dica = () => { largaSel(); if (g.voo) return fala('Espere a corda encaixar.'); if (voltar(g)) { dicas++; jogou(); fala('Dica usada: essa jogada desfez o último nó.'); } };
+$('bZera').onclick = () => jogadas ? pergunta('Recomeçar o nível?', `Você volta ao começo e perde ${jogadas === 1 ? 'a jogada que fez' : `as ${jogadas} jogadas que fez`}.`, 'Recomeçar', 'Continuar', zera) : zera();
+function perguntaSair() {
+  if (!jogadas || acabou) return false;
+  pergunta('Sair do jogo?', 'As estrelas ficam guardadas, mas este nível recomeça do zero.', 'Sair', 'Continuar', () => { saindo = true; history.back(); });
+  return true;
+}
+// Voltar do Android: fecha o que estiver aberto ou pergunta, em vez de sair do jogo no meio da partida.
+// O navegador só respeita uma entrada do histórico criada depois de um toque, por isso ela é posta no clique.
+let saindo = false, voltaPronta = history.state?.volta === 1;
+addEventListener('click', () => { if (!voltaPronta) { voltaPronta = true; history.pushState({ volta: 1 }, ''); } }, true);
+addEventListener('popstate', () => {
+  voltaPronta = false;
+  if (saindo) return history.back();
+  const d = document.querySelector('dialog[open]');
+  if (d) d.close(); else if (!perguntaSair()) history.back();
+});
 $('escolhe').onchange = e => abre(+e.target.value);
 $('bRegras').onclick = () => $('regras').showModal(); $('bJogar').onclick = () => $('regras').close();
 $('bDeNovo').onclick = () => { $('venceu').close(); zera(); };
