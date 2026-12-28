@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#ffc928">
 <title>Desata!</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icons/icon-192.png?v=0.5.0">
-<link rel="apple-touch-icon" href="./icons/apple-180.png?v=0.5.0">
+<link rel="icon" href="./icons/icon-192.png?v=0.6.0">
+<link rel="apple-touch-icon" href="./icons/apple-180.png?v=0.6.0">
 <meta name="claude:search" content="Jogo 3D de desatar nós: cordas elásticas coloridas presas por pinos num tabuleiro preto redondo sobre mesa amarela. O jogador muda os pinos para os furos livres até nenhuma corda cruzar outra. Tem níveis de 3 a 10 cordas, dica, desfazer e tela de regras. Quebra-cabeça de cordas, untangle, rope puzzle.">
+<script>{ let c = null; try { c = localStorage.getItem('desata-calmo'); } catch {} document.documentElement.classList.toggle('calmo', c === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : c === '1'); }</script>
 <style>
   @font-face{font-family:"Fredoka";src:url(./fonts/fredoka-600.woff2) format("woff2");font-weight:600;font-display:swap}
   :root{color-scheme:light;--mesa:#ffc928;--preto:#17161a;--papel:#fffdf6;--apagado:#5f5a4c;--vivo:#e5342b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -22,7 +23,7 @@
   button.vivo{background:var(--vivo)}button.claro{background:#eee6cf;color:var(--preto)}
   :focus-visible{outline:3px solid var(--vivo);outline-offset:2px}
   a{color:inherit}
-  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  html.calmo *{transition:none!important;animation:none!important}
 </style>
 </head>
 <body>
@@ -34,15 +35,15 @@
   #abertura .logoAb{width:min(92vw,64vh)}
   #abertura .anim{width:min(88vw,54vh);clip-path:circle(49.2%)}
   @media (orientation:landscape) and (max-height:560px){#abertura{flex-direction:row}#abertura .logoAb{width:40vw}#abertura .anim{width:min(76vh,44vw)}}
-  @media (prefers-reduced-motion:reduce){#abertura .anim{display:none}}
+  html.calmo #abertura .anim{display:none}
 </style>
-<div id="abertura" aria-hidden="true"><img class="logoAb" src="./logo.webp?v=0.5.0" alt=""><img class="anim" src="./abertura.webp?v=0.5.0" alt="" width="540" height="540"></div>
+<div id="abertura" aria-hidden="true"><img class="logoAb" src="./logo.webp?v=0.6.0" alt=""><img class="anim" src="./abertura.webp?v=0.6.0" alt="" width="540" height="540"></div>
 <script>
 window.abertura = new Promise(pronto => {
   const a = document.getElementById('abertura'), anim = a.querySelector('.anim');
   const fecha = () => { clearTimeout(t); removeEventListener('keydown', fecha); a.classList.add('sai'); setTimeout(() => a.remove(), 320); pronto(); };
-  let t = setTimeout(fecha, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1000 : 4000); // internet lenta: não espera a animação para sempre
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) anim.decode().then(() => { clearTimeout(t); t = setTimeout(fecha, 3200); }, fecha);
+  let t = setTimeout(fecha, document.documentElement.classList.contains('calmo') ? 1000 : 4000); // internet lenta: não espera a animação para sempre
+  if (!document.documentElement.classList.contains('calmo')) anim.decode().then(() => { clearTimeout(t); t = setTimeout(fecha, 3200); }, fecha);
   a.onclick = fecha; addEventListener('keydown', fecha);
 });
 </script>
@@ -50,8 +51,10 @@ window.abertura = new Promise(pronto => {
   #topo{position:fixed;inset:0 0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;display:flex;align-items:flex-start;gap:12px;pointer-events:none}
   #topo>*{pointer-events:auto}
   #topo h1 img{display:block;width:clamp(130px,42vw,190px);height:auto}
-  #topo select{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;margin-top:8px;min-height:44px;padding:6px 12px}
-  #bSom{margin-left:auto;width:46px;padding:0;display:grid;place-items:center}
+  #topo select{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;min-height:44px;padding:6px 12px}
+  @media (max-width:360px){#topo{gap:8px;padding-inline:12px}#topo select{padding-inline:8px}}
+  #nivel{display:flex;gap:8px;margin-top:8px}#bAjustes{width:46px;min-height:44px;padding:0;display:grid;place-items:center}
+  #bSom{flex:none;margin-left:auto;width:46px;padding:0;display:grid;place-items:center}
   #conta{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 108px);display:flex;justify-content:center;gap:26px;pointer-events:none;text-align:center;font-size:14px}
   #conta .num{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
   #baixo{position:fixed;inset:auto 0 0;padding:0 14px calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
@@ -75,7 +78,7 @@ window.abertura = new Promise(pronto => {
   @media (max-height:520px){#conta{top:auto;bottom:90px;right:auto;left:16px;flex-direction:column;gap:6px;text-align:left}#fala{position:fixed;right:16px;bottom:90px;max-width:20ch}}
 </style>
 <header id="topo">
-  <div><h1><img src="./logo.webp?v=0.5.0" alt="Desata!" width="900" height="262"></h1><select id="escolhe" aria-label="Escolher nível"></select></div>
+  <div><h1><img src="./logo.webp?v=0.6.0" alt="Desata!" width="900" height="262"></h1><div id="nivel"><select id="escolhe" aria-label="Escolher nível"></select><button id="bAjustes" aria-label="Ajustes" title="Ajustes"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
   <button id="bSom"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="somOnda" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/><path id="somX" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="bRegras">Regras</button>
 </header>
@@ -121,22 +124,25 @@ window.abertura = new Promise(pronto => {
 <script type="module">
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.5.0';
-import { criaSom } from './som.js?v=0.5.0';
+import { NP, RAIO, ALTO, GROSSO, nivel, furo, livre, mover, voltar, segura, solta, passo, cruzamentos, ponta } from './cordas.js?v=0.6.0';
+import { criaSom } from './som.js?v=0.6.0';
+import { criaAjustes } from './ajustes.js?v=0.6.0';
 {
-const VERSAO = 'v0.5.0', NIVEIS = 30;
+const VERSAO = 'v0.6.0', NIVEIS = 30;
 const $ = id => document.getElementById(id);
 document.querySelector('.versao').textContent = VERSAO;
 const som = criaSom('desata');
 const rotuloSom = () => { const m = som.mudo(); $('somOnda').toggleAttribute('hidden', m); $('somX').toggleAttribute('hidden', !m); $('bSom').setAttribute('aria-label', m ? 'Ligar som' : 'Desligar som'); };
 $('bSom').onclick = () => { som.mudo(!som.mudo()); rotuloSom(); }; rotuloSom();
-const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calmo = document.documentElement.classList.contains('calmo');
+const ajustes = criaAjustes('desata', { calmo: v => calmo = v, qualidade: { muda: n => aplicaQualidade(n), nivel: 2,
+  textos: ['A mais leve: imagem simples, sem sombras', 'Sem sombras', 'Com sombras e imagem nítida'] } });
+$('bAjustes').onclick = () => ajustes.abre();
 const CORES = [0xe5342b, 0xffd21e, 0x2f8fe8, 0x35b44a, 0xff7a1a, 0xa98bf0, 0xf4f1e8, 0xff7fb8, 0x18c9bd, 0xc49a6a];
 
 // ================= cena =================
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { $('erro3d').hidden = false; throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const cena = new THREE.Scene(); cena.background = new THREE.Color(0xffc928);
@@ -220,6 +226,8 @@ function desenha() {
   renderer.shadowMap.needsUpdate = true;
 }
 renderer.shadowMap.autoUpdate = false;
+function aplicaQualidade(n) { renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][n])); sol.castShadow = n === 2; renderer.shadowMap.needsUpdate = true; } // só o desenho muda: as cordas se comportam igual
+aplicaQualidade(ajustes.nivel);
 
 // ================= partida =================
 let g, inicio, salvo = { nivel: 1, estrelas: {} }, n = 1, jogadas = 0, dicas = 0, t0 = 0, seg = 0, acabou = false, sel = null, quieto = 0, arr = null;
@@ -335,6 +343,7 @@ addEventListener('resize', ajusta);
 abre(salvo.nivel); ajusta();
 let antes = 0, sobra = 0;
 function quadro(agora) {
+  ajustes.passo((agora - antes) / 1000);
   sobra = Math.min(sobra + (agora - antes) * .3, 8); antes = agora; // ~300 passos por segundo, em qualquer tela
   if (quieto < 260) {
     let fez = false;
